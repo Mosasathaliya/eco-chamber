@@ -2,10 +2,10 @@
 "use client";
 
 import type { NextPage } from 'next';
-import { useState, useCallback, useId } from 'react';
+import { useState, useCallback, useId, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Mic, Square, Loader2, Sparkles, AlertTriangle, Info, Tags, Type, Activity, Languages } from 'lucide-react';
+import { Mic, Square, Loader2, Sparkles, AlertTriangle, Info, Tags, Type, Activity, Languages, Play, Pause } from 'lucide-react';
 import { generateSoundVariations, type GenerateSoundVariationsInput } from '@/ai/flows/generate-sound-variations';
 import { describeSound, type DescribeSoundInput, type DescribeSoundOutput } from '@/ai/flows/describe-sound-flow';
 import { translateSpeech, type TranslateSpeechInput, type TranslateSpeechOutput } from '@/ai/flows/translate-speech-flow';
@@ -33,9 +33,11 @@ const Home: NextPage = () => {
   const [translationResult, setTranslationResult] = useState<TranslateSpeechOutput | null>(null);
   const [isLoadingTranslation, setIsLoadingTranslation] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
+  const [isSpeakingTranslation, setIsSpeakingTranslation] = useState(false);
 
   const { toast } = useToast();
   const uniqueId = useId();
+  const speechUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
 
   const handleGenerateVariations = useCallback(async () => {
@@ -144,6 +146,10 @@ const Home: NextPage = () => {
     setIsLoadingTranslation(true);
     setTranslationError(null);
     setTranslationResult(null);
+    if (window.speechSynthesis && window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeakingTranslation(false);
+    }
 
     try {
       const audioDataUri = await blobToDataURL(audioBlob);
@@ -176,6 +182,50 @@ const Home: NextPage = () => {
       setIsLoadingTranslation(false);
     }
   }, [audioBlob, toast]);
+
+  const handleTogglePlayTranslation = useCallback(() => {
+    if (!translationResult?.translatedText || typeof window === 'undefined' || !window.speechSynthesis) {
+      toast({ title: "TTS Error", description: "Text-to-Speech is not available or no text to speak.", variant: "destructive" });
+      return;
+    }
+
+    if (isSpeakingTranslation) {
+      window.speechSynthesis.cancel();
+      setIsSpeakingTranslation(false);
+    } else {
+      const utterance = new SpeechSynthesisUtterance(translationResult.translatedText);
+      utterance.lang = 'en-US'; // Specify English for better voice selection
+      utterance.onend = () => {
+        setIsSpeakingTranslation(false);
+      };
+      utterance.onerror = (event) => {
+        console.error('SpeechSynthesisUtterance.onerror', event);
+        setIsSpeakingTranslation(false);
+        toast({ title: "TTS Error", description: `Could not play translation: ${event.error}`, variant: "destructive" });
+      };
+      speechUtteranceRef.current = utterance;
+      window.speechSynthesis.speak(utterance);
+      setIsSpeakingTranslation(true);
+    }
+  }, [isSpeakingTranslation, translationResult, toast]);
+
+  useEffect(() => {
+    // Cleanup: cancel speech synthesis if component unmounts or dependencies change
+    return () => {
+      if (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setIsSpeakingTranslation(false);
+      }
+    };
+  }, []); // Empty dependency array ensures this runs once on mount and unmount
+
+  // Stop speech if translationResult changes
+   useEffect(() => {
+    if (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeakingTranslation(false);
+    }
+  }, [translationResult]);
 
 
   const toggleFavorite = useCallback((id: string) => {
@@ -216,6 +266,10 @@ const Home: NextPage = () => {
       setDescriptionError(null);
       setTranslationResult(null);
       setTranslationError(null);
+      if (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+      }
+      setIsSpeakingTranslation(false);
       startRecording();
     }
   };
@@ -382,7 +436,19 @@ const Home: NextPage = () => {
                     <p className="text-muted-foreground p-2 border rounded-md bg-muted/30 mt-1" dir="rtl" lang="ar">{translationResult.originalTranscription}</p>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-lg">English Translation:</h4>
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-semibold text-lg">English Translation:</h4>
+                      <Button 
+                        onClick={handleTogglePlayTranslation} 
+                        variant="outline" 
+                        size="sm" 
+                        disabled={!translationResult?.translatedText || typeof window === 'undefined' || !window.speechSynthesis}
+                        aria-label={isSpeakingTranslation ? "Stop speaking translation" : "Play translation"}
+                      >
+                        {isSpeakingTranslation ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                        <span className="ml-2">{isSpeakingTranslation ? 'Stop' : 'Play'}</span>
+                      </Button>
+                    </div>
                     <p className="text-muted-foreground p-2 border rounded-md bg-muted/30 mt-1">{translationResult.translatedText}</p>
                   </div>
                 </div>
