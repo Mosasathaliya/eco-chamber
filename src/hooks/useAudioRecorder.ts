@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useCallback } from 'react';
@@ -20,11 +21,25 @@ export const useAudioRecorder = () => {
       audioChunksRef.current = [];
 
       mediaRecorderRef.current.ondataavailable = (event) => {
-        audioChunksRef.current.push(event.data);
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
       };
 
       mediaRecorderRef.current.onstop = () => {
-        const completeBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
+        let blobType = 'audio/webm'; // A sensible default
+        if (audioChunksRef.current.length > 0 && audioChunksRef.current[0].type) {
+          blobType = audioChunksRef.current[0].type;
+        }
+        
+        const completeBlob = new Blob(audioChunksRef.current, { type: blobType });
+        
+        if (completeBlob.size === 0) {
+          console.warn("Recorded audio blob is empty. This might happen with very short recordings.");
+          // Optionally, inform the user or handle this case specifically
+          // For now, we'll still set it, and the AI will likely return no transcription.
+        }
+
         setAudioBlob(completeBlob);
         const url = URL.createObjectURL(completeBlob);
         setAudioURL(url);
@@ -89,3 +104,4 @@ export const useAudioRecorder = () => {
 
   return { isRecording, audioBlob, audioURL, startRecording, stopRecording, resetRecording };
 };
+
