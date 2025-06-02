@@ -1,12 +1,14 @@
+
 "use client";
 
 import type { NextPage } from 'next';
 import { useState, useCallback, useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Mic, Square, Loader2, Sparkles, AlertTriangle, Info, Tags, Type, Activity } from 'lucide-react';
+import { Mic, Square, Loader2, Sparkles, AlertTriangle, Info, Tags, Type, Activity, Languages } from 'lucide-react';
 import { generateSoundVariations, type GenerateSoundVariationsInput } from '@/ai/flows/generate-sound-variations';
 import { describeSound, type DescribeSoundInput, type DescribeSoundOutput } from '@/ai/flows/describe-sound-flow';
+import { translateSpeech, type TranslateSpeechInput, type TranslateSpeechOutput } from '@/ai/flows/translate-speech-flow';
 import { useToast } from "@/hooks/use-toast";
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
 import { blobToDataURL } from '@/lib/utils';
@@ -27,6 +29,10 @@ const Home: NextPage = () => {
   const [soundMood, setSoundMood] = useState<string | null>(null);
   const [isLoadingDescription, setIsLoadingDescription] = useState(false);
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
+
+  const [translationResult, setTranslationResult] = useState<TranslateSpeechOutput | null>(null);
+  const [isLoadingTranslation, setIsLoadingTranslation] = useState(false);
+  const [translationError, setTranslationError] = useState<string | null>(null);
 
   const { toast } = useToast();
   const uniqueId = useId();
@@ -125,6 +131,53 @@ const Home: NextPage = () => {
     }
   }, [audioBlob, toast]);
 
+  const handleTranslateSpeech = useCallback(async () => {
+    if (!audioBlob) {
+      toast({
+        title: "No Audio Recorded",
+        description: "Please record an audio clip first to translate it.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsLoadingTranslation(true);
+    setTranslationError(null);
+    setTranslationResult(null);
+
+    try {
+      const audioDataUri = await blobToDataURL(audioBlob);
+      const input: TranslateSpeechInput = { 
+        audioDataUri,
+        sourceLanguageName: "Arabic",
+        targetLanguageName: "English"
+      };
+      const result = await translateSpeech(input);
+
+      if (result && result.originalTranscription && result.translatedText) {
+        setTranslationResult(result);
+        toast({
+          title: "Speech Translated!",
+          description: "Your speech has been transcribed and translated.",
+        });
+      } else {
+        throw new Error("AI did not return a valid transcription and translation.");
+      }
+    } catch (err) {
+      console.error("Error translating speech:", err);
+      const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
+      setTranslationError(`Failed to translate speech: ${errorMessage}`);
+      toast({
+        title: "Translation Failed",
+        description: `Could not translate the speech. ${errorMessage}`,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingTranslation(false);
+    }
+  }, [audioBlob, toast]);
+
+
   const toggleFavorite = useCallback((id: string) => {
     setVariations(prev =>
       prev.map(v => (v.id === id ? { ...v, isFavorite: !v.isFavorite } : v))
@@ -161,6 +214,8 @@ const Home: NextPage = () => {
       setSoundTags([]);
       setSoundMood(null);
       setDescriptionError(null);
+      setTranslationResult(null);
+      setTranslationError(null);
       startRecording();
     }
   };
@@ -199,13 +254,13 @@ const Home: NextPage = () => {
               <div className="w-full space-y-4 flex flex-col items-center">
                 <h3 className="text-lg font-semibold">Your Recording:</h3>
                 <AudioPlayer audioUrl={audioURL} showDownload fileName="original-recording.wav" />
-                <div className="flex flex-col sm:flex-row gap-4 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2 w-full max-w-2xl">
                     <Button
                         onClick={handleDescribeSound}
                         disabled={isLoadingDescription || !audioBlob}
                         size="lg"
                         variant="outline"
-                        className="w-full sm:w-56 gap-2 border-primary text-primary hover:bg-primary/10 hover:text-primary transition-all duration-300 ease-in-out transform hover:scale-105"
+                        className="w-full gap-2 border-primary text-primary hover:bg-primary/10 hover:text-primary transition-all duration-300 ease-in-out transform hover:scale-105"
                     >
                         {isLoadingDescription ? (
                         <>
@@ -213,7 +268,7 @@ const Home: NextPage = () => {
                         </>
                         ) : (
                         <>
-                            <Type className="h-6 w-6" /> Analyze My Sound
+                            <Type className="h-6 w-6" /> Analyze Sound
                         </>
                         )}
                     </Button>
@@ -221,7 +276,7 @@ const Home: NextPage = () => {
                       onClick={handleGenerateVariations}
                       disabled={isLoadingVariations || !audioBlob}
                       size="lg"
-                      className="w-full sm:w-56 gap-2 bg-accent text-accent-foreground hover:bg-accent/90 transition-all duration-300 ease-in-out transform hover:scale-105"
+                      className="w-full gap-2 bg-accent text-accent-foreground hover:bg-accent/90 transition-all duration-300 ease-in-out transform hover:scale-105"
                     >
                       {isLoadingVariations ? (
                         <>
@@ -232,6 +287,23 @@ const Home: NextPage = () => {
                           <Sparkles className="h-6 w-6" /> Generate Variations
                         </>
                       )}
+                    </Button>
+                    <Button
+                        onClick={handleTranslateSpeech}
+                        disabled={isLoadingTranslation || !audioBlob}
+                        size="lg"
+                        variant="outline"
+                        className="w-full gap-2 border-primary text-primary hover:bg-primary/10 hover:text-primary transition-all duration-300 ease-in-out transform hover:scale-105 sm:col-span-2 lg:col-span-1"
+                    >
+                        {isLoadingTranslation ? (
+                        <>
+                            <Loader2 className="h-6 w-6 animate-spin" /> Translating...
+                        </>
+                        ) : (
+                        <>
+                            <Languages className="h-6 w-6" /> Translate Voice
+                        </>
+                        )}
                     </Button>
                 </div>
               </div>
@@ -285,6 +357,40 @@ const Home: NextPage = () => {
                 </CardContent>
             </Card>
         )}
+        
+        {(isLoadingTranslation || translationError || translationResult) && (
+          <Card className="w-full shadow-lg">
+            <CardHeader>
+              <CardTitle className="text-xl text-center font-headline text-primary">Speech Translation (Arabic to English)</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {isLoadingTranslation && (
+                <div className="flex flex-col items-center space-y-2 text-muted-foreground">
+                  <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                  <p>AI is transcribing and translating your speech...</p>
+                </div>
+              )}
+              {translationError && (
+                <div className="p-3 my-2 text-sm text-destructive-foreground bg-destructive rounded-md flex items-center gap-2 justify-center">
+                  <AlertTriangle className="h-5 w-5"/> {translationError}
+                </div>
+              )}
+              {translationResult && !isLoadingTranslation && (
+                <div className="space-y-3">
+                  <div>
+                    <h4 className="font-semibold text-lg">Original Transcription (Arabic):</h4>
+                    <p className="text-muted-foreground p-2 border rounded-md bg-muted/30 mt-1" dir="rtl" lang="ar">{translationResult.originalTranscription}</p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-lg">English Translation:</h4>
+                    <p className="text-muted-foreground p-2 border rounded-md bg-muted/30 mt-1">{translationResult.translatedText}</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
 
         {(isLoadingVariations || error || variations.length > 0) && (
           <section className="w-full space-y-6">
@@ -315,13 +421,13 @@ const Home: NextPage = () => {
           </section>
         )}
         
-        {!audioURL && !isRecording && !isLoadingVariations && variations.length === 0 && !isLoadingDescription && !soundDescription && (
+        {!audioURL && !isRecording && !isLoadingVariations && variations.length === 0 && !isLoadingDescription && !soundDescription && !isLoadingTranslation && !translationResult && (
            <Card className="w-full p-8 text-center bg-card/50">
             <CardContent className="flex flex-col items-center space-y-3">
               <Info className="h-12 w-12 text-primary" />
               <p className="text-xl font-semibold">Welcome to the Echo Chamber</p>
               <p className="text-muted-foreground">
-                Record an audio clip using the button above. Then, unleash the AI to analyze its content or generate unique sound variations.
+                Record an audio clip using the button above. Then, unleash the AI to analyze its content, translate it, or generate unique sound variations.
               </p>
             </CardContent>
           </Card>
@@ -335,3 +441,4 @@ const Home: NextPage = () => {
 };
 
 export default Home;
+
