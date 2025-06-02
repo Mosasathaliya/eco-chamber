@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Play, Pause, Download, RotateCcw } from 'lucide-react';
@@ -10,9 +11,10 @@ interface AudioPlayerProps {
   showDownload?: boolean;
   fileName?: string;
   onEnded?: () => void;
+  currentLanguage?: 'en' | 'ar';
 }
 
-const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioUrl, showDownload = false, fileName = "audio.wav", onEnded }) => {
+const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioUrl, showDownload = false, fileName = "audio.wav", onEnded, currentLanguage = 'en' }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -32,7 +34,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioUrl, showDownload = fals
     const setAudioTime = () => setCurrentTime(audio.currentTime);
     const handleAudioEnded = () => {
       setIsPlaying(false);
-      setCurrentTime(0); // Reset to beginning
+      setCurrentTime(0); 
       if (onEnded) {
         onEnded();
       }
@@ -42,7 +44,6 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioUrl, showDownload = fals
     audio.addEventListener('timeupdate', setAudioTime);
     audio.addEventListener('ended', handleAudioEnded);
     
-    // Preload audio metadata
     audio.load();
 
 
@@ -60,7 +61,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioUrl, showDownload = fals
     if (isPlaying) {
       audioRef.current.pause();
     } else {
-      if (audioRef.current.currentTime === audioRef.current.duration) { // If ended, restart
+      if (audioRef.current.currentTime === audioRef.current.duration) { 
         audioRef.current.currentTime = 0;
       }
       audioRef.current.play().catch(error => console.error("Error playing audio:", error));
@@ -91,33 +92,46 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioUrl, showDownload = fals
     }
   };
 
-  if (!isReady && !audioUrl.startsWith('blob:')) { // blob URLs might load faster, so less flicker
-    return <div className="text-sm text-muted-foreground">Loading audio...</div>;
+  if (!isReady && !audioUrl.startsWith('blob:')) { 
+    return <div className="text-sm text-muted-foreground" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>{currentLanguage === 'ar' ? 'جار تحميل الصوت...' : 'Loading audio...'}</div>;
   }
 
   return (
-    <div className="flex flex-col space-y-2 w-full p-2 rounded-md border bg-muted/50">
+    <div className="flex flex-col space-y-2 w-full p-2 rounded-md border bg-muted/50" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
       <div className="flex items-center space-x-2">
-        <Button variant="ghost" size="icon" onClick={togglePlayPause} disabled={!isReady}>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          onClick={togglePlayPause} 
+          disabled={!isReady}
+          aria-label={isPlaying ? (currentLanguage === 'ar' ? 'إيقاف مؤقت' : 'Pause') : (currentLanguage === 'ar' ? 'تشغيل' : 'Play')}
+        >
           {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleRestart} disabled={!isReady || currentTime === 0}>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          onClick={handleRestart} 
+          disabled={!isReady || currentTime === 0}
+          aria-label={currentLanguage === 'ar' ? 'إعادة تشغيل' : 'Restart'}
+        >
           <RotateCcw className="h-4 w-4" />
         </Button>
         <Slider
           value={[currentTime]}
-          max={duration || 100} // Provide a default max if duration is 0
+          max={duration || 100} 
           step={0.1}
           onValueChange={handleSliderChange}
           disabled={!isReady}
           className="flex-grow"
-          aria-label="Audio progress"
+          aria-label={currentLanguage === 'ar' ? 'تقدم الصوت' : "Audio progress"}
+          dir="ltr" // Slider should always be LTR for usability
         />
         <span className="text-xs w-16 text-right text-muted-foreground tabular-nums">
           {formatTime(currentTime)} / {formatTime(duration)}
         </span>
         {showDownload && audioUrl && (
-          <a href={audioUrl} download={fileName}>
+          <a href={audioUrl} download={fileName} aria-label={currentLanguage === 'ar' ? 'تحميل' : 'Download'}>
             <Button variant="outline" size="icon">
               <Download className="h-4 w-4" />
             </Button>

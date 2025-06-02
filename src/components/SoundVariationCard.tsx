@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,23 +11,31 @@ interface SoundVariationCardProps {
   variation: UIVariation;
   onToggleFavorite: (id: string) => void;
   onShare: (audioDataUri: string, description: string) => void;
+  currentLanguage?: 'en' | 'ar';
 }
 
-const SoundVariationCard: React.FC<SoundVariationCardProps> = ({ variation, onToggleFavorite, onShare }) => {
+const SoundVariationCard: React.FC<SoundVariationCardProps> = ({ variation, onToggleFavorite, onShare, currentLanguage = 'en' }) => {
   return (
     <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-primary/20 transition-shadow duration-300">
       <CardHeader>
-        <CardTitle className="text-lg text-primary truncate">{variation.description || "Sound Variation"}</CardTitle>
+        <CardTitle className="text-lg text-primary truncate" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
+            {variation.description || (currentLanguage === 'ar' ? "تنوع الصوت" : "Sound Variation")}
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex-grow">
-        <AudioPlayer audioUrl={variation.audioDataUri} showDownload fileName={`variation-${variation.id.substring(0,5)}.wav`}/>
+        <AudioPlayer 
+            audioUrl={variation.audioDataUri} 
+            showDownload 
+            fileName={`variation-${variation.id.substring(0,5)}.wav`}
+            currentLanguage={currentLanguage}
+        />
       </CardContent>
-      <CardFooter className="flex justify-between items-center gap-2">
+      <CardFooter className="flex justify-between items-center gap-2" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
         <Button 
           variant="ghost" 
           size="icon" 
           onClick={() => onToggleFavorite(variation.id)}
-          aria-label={variation.isFavorite ? "Unfavorite" : "Favorite"}
+          aria-label={variation.isFavorite ? (currentLanguage === 'ar' ? "إلغاء التفضيل" : "Unfavorite") : (currentLanguage === 'ar' ? "تفضيل" : "Favorite")}
         >
           <Star className={`h-5 w-5 transition-colors ${variation.isFavorite ? "fill-accent text-accent" : "text-muted-foreground hover:text-accent"}`} />
         </Button>
@@ -37,7 +46,7 @@ const SoundVariationCard: React.FC<SoundVariationCardProps> = ({ variation, onTo
           className="gap-2"
         >
           <Share2 className="h-4 w-4" />
-          Share
+          {currentLanguage === 'ar' ? "مشاركة" : "Share"}
         </Button>
       </CardFooter>
     </Card>
