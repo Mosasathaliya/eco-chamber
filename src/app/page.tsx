@@ -4,8 +4,9 @@ import type { NextPage } from 'next';
 import { useState, useCallback, useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Mic, Square, Loader2, Sparkles, AlertTriangle, Info } from 'lucide-react';
+import { Mic, Square, Loader2, Sparkles, AlertTriangle, Info, Tags, Type, Activity } from 'lucide-react';
 import { generateSoundVariations, type GenerateSoundVariationsInput } from '@/ai/flows/generate-sound-variations';
+import { describeSound, type DescribeSoundInput, type DescribeSoundOutput } from '@/ai/flows/describe-sound-flow';
 import { useToast } from "@/hooks/use-toast";
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
 import { blobToDataURL } from '@/lib/utils';
@@ -20,6 +21,12 @@ const Home: NextPage = () => {
   const [variations, setVariations] = useState<UIVariation[]>([]);
   const [isLoadingVariations, setIsLoadingVariations] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [soundDescription, setSoundDescription] = useState<string | null>(null);
+  const [soundTags, setSoundTags] = useState<string[]>([]);
+  const [soundMood, setSoundMood] = useState<string | null>(null);
+  const [isLoadingDescription, setIsLoadingDescription] = useState(false);
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
 
   const { toast } = useToast();
   const uniqueId = useId();
@@ -37,7 +44,7 @@ const Home: NextPage = () => {
 
     setIsLoadingVariations(true);
     setError(null);
-    setVariations([]); // Clear previous variations
+    setVariations([]); 
 
     try {
       const audioDataUri = await blobToDataURL(audioBlob);
@@ -72,6 +79,52 @@ const Home: NextPage = () => {
     }
   }, [audioBlob, toast, uniqueId]);
 
+  const handleDescribeSound = useCallback(async () => {
+    if (!audioBlob) {
+      toast({
+        title: "No Audio Recorded",
+        description: "Please record an audio clip first to describe it.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsLoadingDescription(true);
+    setDescriptionError(null);
+    setSoundDescription(null);
+    setSoundTags([]);
+    setSoundMood(null);
+
+    try {
+      const audioDataUri = await blobToDataURL(audioBlob);
+      const input: DescribeSoundInput = { audioDataUri };
+      const result = await describeSound(input);
+
+      if (result) {
+        setSoundDescription(result.description);
+        setSoundTags(result.tags);
+        setSoundMood(result.mood);
+        toast({
+          title: "Sound Analyzed!",
+          description: "The AI has described your sound.",
+        });
+      } else {
+        throw new Error("AI did not return a valid description.");
+      }
+    } catch (err) {
+      console.error("Error describing sound:", err);
+      const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
+      setDescriptionError(`Failed to describe sound: ${errorMessage}`);
+      toast({
+        title: "Analysis Failed",
+        description: `Could not describe the sound. ${errorMessage}`,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingDescription(false);
+    }
+  }, [audioBlob, toast]);
+
   const toggleFavorite = useCallback((id: string) => {
     setVariations(prev =>
       prev.map(v => (v.id === id ? { ...v, isFavorite: !v.isFavorite } : v))
@@ -82,21 +135,12 @@ const Home: NextPage = () => {
     const shareData = {
       title: 'Echo Chamber Sound',
       text: `Check out this sound I created with Echo Chamber: ${description}`,
-      // url: window.location.href, // Optional: share the app's URL
     };
     try {
       if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-         // Attempt to share a dummy file to check if file sharing is supported for audio
-        const dummyBlob = new Blob(['dummy audio content'], { type: 'audio/wav' });
-        const dummyFile = new File([dummyBlob], "shared_sound.wav", { type: 'audio/wav' });
-        
-        // Data URIs are not reliably shareable as files.
-        // For a real app, upload the audio and share the URL.
-        // Here, we'll just share text.
         await navigator.share(shareData);
         toast({ title: "Shared!", description: "Sound details shared successfully." });
       } else {
-        // Fallback for browsers that don't support web share or file sharing
         await navigator.clipboard.writeText(`Listen to this sound: ${description}. Created with Echo Chamber.`);
         toast({ title: "Copied to clipboard!", description: "Sound details copied. You can paste it to share." });
       }
@@ -110,9 +154,13 @@ const Home: NextPage = () => {
     if (isRecording) {
       stopRecording();
     } else {
-      resetRecording(); // Reset previous recording before starting a new one
-      setVariations([]); // Clear old variations when new recording starts
+      resetRecording(); 
+      setVariations([]); 
       setError(null);
+      setSoundDescription(null);
+      setSoundTags([]);
+      setSoundMood(null);
+      setDescriptionError(null);
       startRecording();
     }
   };
@@ -151,26 +199,92 @@ const Home: NextPage = () => {
               <div className="w-full space-y-4 flex flex-col items-center">
                 <h3 className="text-lg font-semibold">Your Recording:</h3>
                 <AudioPlayer audioUrl={audioURL} showDownload fileName="original-recording.wav" />
-                <Button
-                  onClick={handleGenerateVariations}
-                  disabled={isLoadingVariations || !audioBlob}
-                  size="lg"
-                  className="w-48 gap-2 bg-accent text-accent-foreground hover:bg-accent/90 transition-all duration-300 ease-in-out transform hover:scale-105"
-                >
-                  {isLoadingVariations ? (
-                    <>
-                      <Loader2 className="h-6 w-6 animate-spin" /> Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-6 w-6" /> Generate Variations
-                    </>
-                  )}
-                </Button>
+                <div className="flex flex-col sm:flex-row gap-4 pt-2">
+                    <Button
+                        onClick={handleDescribeSound}
+                        disabled={isLoadingDescription || !audioBlob}
+                        size="lg"
+                        variant="outline"
+                        className="w-full sm:w-56 gap-2 border-primary text-primary hover:bg-primary/10 hover:text-primary transition-all duration-300 ease-in-out transform hover:scale-105"
+                    >
+                        {isLoadingDescription ? (
+                        <>
+                            <Loader2 className="h-6 w-6 animate-spin" /> Analyzing...
+                        </>
+                        ) : (
+                        <>
+                            <Type className="h-6 w-6" /> Analyze My Sound
+                        </>
+                        )}
+                    </Button>
+                    <Button
+                      onClick={handleGenerateVariations}
+                      disabled={isLoadingVariations || !audioBlob}
+                      size="lg"
+                      className="w-full sm:w-56 gap-2 bg-accent text-accent-foreground hover:bg-accent/90 transition-all duration-300 ease-in-out transform hover:scale-105"
+                    >
+                      {isLoadingVariations ? (
+                        <>
+                          <Loader2 className="h-6 w-6 animate-spin" /> Generating...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-6 w-6" /> Generate Variations
+                        </>
+                      )}
+                    </Button>
+                </div>
               </div>
             )}
           </CardContent>
         </Card>
+
+        {(isLoadingDescription || descriptionError || soundDescription) && (
+            <Card className="w-full shadow-lg">
+                <CardHeader>
+                <CardTitle className="text-xl text-center font-headline text-primary">AI Sound Analysis</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                {isLoadingDescription && (
+                    <div className="flex flex-col items-center space-y-2 text-muted-foreground">
+                    <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                    <p>AI is listening and analyzing your sound...</p>
+                    </div>
+                )}
+                {descriptionError && (
+                    <div className="p-3 my-2 text-sm text-destructive-foreground bg-destructive rounded-md flex items-center gap-2 justify-center">
+                    <AlertTriangle className="h-5 w-5"/> {descriptionError}
+                    </div>
+                )}
+                {soundDescription && !isLoadingDescription && (
+                    <div className="space-y-3">
+                    <div>
+                        <h4 className="font-semibold text-lg flex items-center gap-2"><Type className="h-5 w-5 text-primary" /> Description:</h4>
+                        <p className="text-muted-foreground ml-7">{soundDescription}</p>
+                    </div>
+                    {soundMood && (
+                        <div>
+                        <h4 className="font-semibold text-lg flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Mood:</h4>
+                        <p className="text-muted-foreground ml-7">{soundMood}</p>
+                        </div>
+                    )}
+                    {soundTags.length > 0 && (
+                        <div>
+                        <h4 className="font-semibold text-lg flex items-center gap-2"><Tags className="h-5 w-5 text-primary" /> Tags:</h4>
+                        <div className="ml-7 flex flex-wrap gap-2 mt-1">
+                            {soundTags.map((tag, index) => (
+                            <span key={index} className="px-3 py-1 bg-secondary text-secondary-foreground text-xs rounded-full shadow-sm">
+                                {tag}
+                            </span>
+                            ))}
+                        </div>
+                        </div>
+                    )}
+                    </div>
+                )}
+                </CardContent>
+            </Card>
+        )}
 
         {(isLoadingVariations || error || variations.length > 0) && (
           <section className="w-full space-y-6">
@@ -201,13 +315,13 @@ const Home: NextPage = () => {
           </section>
         )}
         
-        {!audioURL && !isRecording && !isLoadingVariations && variations.length === 0 && (
+        {!audioURL && !isRecording && !isLoadingVariations && variations.length === 0 && !isLoadingDescription && !soundDescription && (
            <Card className="w-full p-8 text-center bg-card/50">
             <CardContent className="flex flex-col items-center space-y-3">
               <Info className="h-12 w-12 text-primary" />
               <p className="text-xl font-semibold">Welcome to the Echo Chamber</p>
               <p className="text-muted-foreground">
-                Record an audio clip using the button above. Then, unleash the AI to generate unique sound variations.
+                Record an audio clip using the button above. Then, unleash the AI to analyze its content or generate unique sound variations.
               </p>
             </CardContent>
           </Card>
