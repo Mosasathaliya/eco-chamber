@@ -26,6 +26,29 @@ const defaultEnglishTexts: PageTextTranslationInput = {
   recordButtonRecordingText: "Stop Recording",
   switchToArabicButtonText: "Switch to Arabic",
   switchToEnglishButtonText: "Switch to English",
+  yourRecordingTitle: "Your Recording:",
+  analyzeSoundButton: "Analyze Sound",
+  generateVariationsButton: "Generate Variations",
+  translateVoiceButton: "Translate Voice",
+  aiSoundAnalysisTitle: "AI Sound Analysis",
+  descriptionLabel: "Description:",
+  moodLabel: "Mood:",
+  tagsLabel: "Tags:",
+  analyzingText: "Analyzing...",
+  generatingText: "Generating...",
+  translatingText: "Translating...",
+  aiListeningText: "AI is listening and analyzing your sound...",
+  speechTranslationTitle: "Speech Translation (Arabic to English)",
+  aiTranscribingText: "AI is transcribing and translating your speech...",
+  originalTranscriptionLabel: "Original Transcription (Arabic):",
+  englishTranslationLabel: "English Translation:",
+  playButtonText: "Play",
+  stopButtonText: "Stop",
+  soundVariationsTitle: "Sound Variations",
+  echoesFormingText: "Echoes are forming... AI is crafting your sounds.",
+  welcomeTitle: "Welcome to Echo Chamber!",
+  welcomeMessage: "Click the record button above to start creating your unique sound echoes. Let the AI surprise you!",
+  footerText: `© ${new Date().getFullYear()} Echo Chamber. Sounds processed by AI.`
 };
 
 const Home: NextPage = () => {
@@ -59,6 +82,10 @@ const Home: NextPage = () => {
     if (currentLanguage === 'ar' && translatedUiTexts[key]) {
       return translatedUiTexts[key] as string;
     }
+    // Special handling for footerText to ensure year is current
+    if (key === 'footerText' && currentLanguage === 'en') {
+        return defaultEnglishTexts[key].replace('{year}', new Date().getFullYear().toString());
+    }
     return defaultEnglishTexts[key];
   }, [currentLanguage, translatedUiTexts]);
 
@@ -70,7 +97,10 @@ const Home: NextPage = () => {
       try {
         // Only fetch if translations are not cached
         if (Object.keys(translatedUiTexts).length === 0) {
-          const translations = await translatePageTextsToArabic(defaultEnglishTexts);
+          const textsToTranslate = {...defaultEnglishTexts};
+          // Ensure the year in footerText is current when sending for translation
+          textsToTranslate.footerText = textsToTranslate.footerText.replace('{year}', new Date().getFullYear().toString());
+          const translations = await translatePageTextsToArabic(textsToTranslate);
           setTranslatedUiTexts(translations);
         }
         setCurrentLanguage('ar');
@@ -203,7 +233,7 @@ const Home: NextPage = () => {
       const audioDataUri = await blobToDataURL(audioBlob);
       const input: TranslateSpeechInput = { 
         audioDataUri,
-        sourceLanguageName: "Arabic", // Assuming input is Arabic as per previous context
+        sourceLanguageName: "Arabic", 
         targetLanguageName: "English"
       };
       const result = await translateSpeech(input);
@@ -374,9 +404,9 @@ const Home: NextPage = () => {
             {audioURL && !isRecording && (
               <div className="w-full space-y-4 flex flex-col items-center">
                  <h3 className="text-lg font-semibold" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
-                  {currentLanguage === 'ar' && translatedUiTexts.yourRecordingTitle ? translatedUiTexts.yourRecordingTitle : 'Your Recording:'}
+                  {getText('yourRecordingTitle')}
                 </h3>
-                <AudioPlayer audioUrl={audioURL} showDownload fileName="original-recording.wav" />
+                <AudioPlayer audioUrl={audioURL} showDownload fileName="original-recording.wav" currentLanguage={currentLanguage} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2 w-full max-w-2xl">
                     <Button
                         onClick={handleDescribeSound}
@@ -388,11 +418,11 @@ const Home: NextPage = () => {
                     >
                         {isLoadingDescription ? (
                         <>
-                            <Loader2 className="h-6 w-6 animate-spin" /> {currentLanguage === 'ar' ? 'يتم التحليل...' : 'Analyzing...'}
+                            <Loader2 className="h-6 w-6 animate-spin" /> {getText('analyzingText')}
                         </>
                         ) : (
                         <>
-                            <Type className="h-6 w-6" /> {currentLanguage === 'ar' && translatedUiTexts.analyzeSoundButton ? translatedUiTexts.analyzeSoundButton : 'Analyze Sound'}
+                            <Type className="h-6 w-6" /> {getText('analyzeSoundButton')}
                         </>
                         )}
                     </Button>
@@ -405,11 +435,11 @@ const Home: NextPage = () => {
                     >
                       {isLoadingVariations ? (
                         <>
-                          <Loader2 className="h-6 w-6 animate-spin" /> {currentLanguage === 'ar' ? 'يتم الإنشاء...' : 'Generating...'}
+                          <Loader2 className="h-6 w-6 animate-spin" /> {getText('generatingText')}
                         </>
                       ) : (
                         <>
-                          <Sparkles className="h-6 w-6" /> {currentLanguage === 'ar' && translatedUiTexts.generateVariationsButton ? translatedUiTexts.generateVariationsButton : 'Generate Variations'}
+                          <Sparkles className="h-6 w-6" /> {getText('generateVariationsButton')}
                         </>
                       )}
                     </Button>
@@ -423,11 +453,11 @@ const Home: NextPage = () => {
                     >
                         {isLoadingTranslation ? (
                         <>
-                            <Loader2 className="h-6 w-6 animate-spin" /> {currentLanguage === 'ar' ? 'يتم الترجمة...' : 'Translating...'}
+                            <Loader2 className="h-6 w-6 animate-spin" /> {getText('translatingText')}
                         </>
                         ) : (
                         <>
-                            <Languages className="h-6 w-6" /> {currentLanguage === 'ar' && translatedUiTexts.translateVoiceButton ? translatedUiTexts.translateVoiceButton : 'Translate Voice'}
+                            <Languages className="h-6 w-6" /> {getText('translateVoiceButton')}
                         </>
                         )}
                     </Button>
@@ -441,14 +471,14 @@ const Home: NextPage = () => {
             <Card className="w-full shadow-lg">
                 <CardHeader>
                 <CardTitle className="text-xl text-center font-headline text-primary" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
-                    {currentLanguage === 'ar' && translatedUiTexts.aiSoundAnalysisTitle ? translatedUiTexts.aiSoundAnalysisTitle : 'AI Sound Analysis'}
+                    {getText('aiSoundAnalysisTitle')}
                 </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
                 {isLoadingDescription && (
                     <div className="flex flex-col items-center space-y-2 text-muted-foreground">
                     <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                    <p>{currentLanguage === 'ar' ? 'الذكاء الاصطناعي يستمع ويحلل صوتك...' : 'AI is listening and analyzing your sound...'}</p>
+                    <p>{getText('aiListeningText')}</p>
                     </div>
                 )}
                 {descriptionError && (
@@ -459,18 +489,18 @@ const Home: NextPage = () => {
                 {soundDescription && !isLoadingDescription && (
                     <div className="space-y-3">
                     <div>
-                        <h4 className="font-semibold text-lg flex items-center gap-2"><Type className="h-5 w-5 text-primary" /> {currentLanguage === 'ar' ? 'الوصف:' : 'Description:'}</h4>
+                        <h4 className="font-semibold text-lg flex items-center gap-2"><Type className="h-5 w-5 text-primary" /> {getText('descriptionLabel')}</h4>
                         <p className="text-muted-foreground ml-7">{soundDescription}</p>
                     </div>
                     {soundMood && (
                         <div>
-                        <h4 className="font-semibold text-lg flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> {currentLanguage === 'ar' ? 'الحالة المزاجية:' : 'Mood:'}</h4>
+                        <h4 className="font-semibold text-lg flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> {getText('moodLabel')}</h4>
                         <p className="text-muted-foreground ml-7">{soundMood}</p>
                         </div>
                     )}
                     {soundTags.length > 0 && (
                         <div>
-                        <h4 className="font-semibold text-lg flex items-center gap-2"><Tags className="h-5 w-5 text-primary" /> {currentLanguage === 'ar' ? 'العلامات:' : 'Tags:'}</h4>
+                        <h4 className="font-semibold text-lg flex items-center gap-2"><Tags className="h-5 w-5 text-primary" /> {getText('tagsLabel')}</h4>
                         <div className="ml-7 flex flex-wrap gap-2 mt-1">
                             {soundTags.map((tag, index) => (
                             <span key={index} className="px-3 py-1 bg-secondary text-secondary-foreground text-xs rounded-full shadow-sm">
@@ -490,14 +520,14 @@ const Home: NextPage = () => {
           <Card className="w-full shadow-lg">
             <CardHeader>
               <CardTitle className="text-xl text-center font-headline text-primary" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
-                {currentLanguage === 'ar' && translatedUiTexts.speechTranslationTitle ? translatedUiTexts.speechTranslationTitle : 'Speech Translation (Arabic to English)'}
+                {getText('speechTranslationTitle')}
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {isLoadingTranslation && (
                 <div className="flex flex-col items-center space-y-2 text-muted-foreground" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
                   <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                  <p>{currentLanguage === 'ar' ? 'يقوم الذكاء الاصطناعي بنسخ وترجمة كلامك...' : 'AI is transcribing and translating your speech...'}</p>
+                  <p>{getText('aiTranscribingText')}</p>
                 </div>
               )}
               {translationError && (
@@ -508,21 +538,21 @@ const Home: NextPage = () => {
               {translationResult && !isLoadingTranslation && (
                 <div className="space-y-3">
                   <div>
-                    <h4 className="font-semibold text-lg" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>{currentLanguage === 'ar' ? 'النسخ الأصلي (العربية):' : 'Original Transcription (Arabic):'}</h4>
+                    <h4 className="font-semibold text-lg" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>{getText('originalTranscriptionLabel')}</h4>
                     <p className="text-muted-foreground p-2 border rounded-md bg-muted/30 mt-1" dir="rtl" lang="ar">{translationResult.originalTranscription}</p>
                   </div>
                   <div>
                     <div className="flex justify-between items-center" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
-                      <h4 className="font-semibold text-lg">{currentLanguage === 'ar' ? 'الترجمة الإنجليزية:' : 'English Translation:'}</h4>
+                      <h4 className="font-semibold text-lg">{getText('englishTranslationLabel')}</h4>
                       <Button 
                         onClick={handleTogglePlayTranslation} 
                         variant="outline" 
                         size="sm" 
                         disabled={!translationResult?.translatedText || typeof window === 'undefined' || !window.speechSynthesis}
-                        aria-label={isSpeakingTranslation ? (currentLanguage === 'ar' ? "إيقاف تشغيل الترجمة" : "Stop speaking translation") : (currentLanguage === 'ar' ? "تشغيل الترجمة" : "Play translation")}
+                        aria-label={isSpeakingTranslation ? getText('stopButtonText') : getText('playButtonText')}
                       >
                         {isSpeakingTranslation ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                        <span className="ml-2">{isSpeakingTranslation ? (currentLanguage === 'ar' ? 'إيقاف' : 'Stop') : (currentLanguage === 'ar' ? 'تشغيل' : 'Play')}</span>
+                        <span className="ml-2">{isSpeakingTranslation ? getText('stopButtonText') : getText('playButtonText')}</span>
                       </Button>
                     </div>
                     <p className="text-muted-foreground p-2 border rounded-md bg-muted/30 mt-1" dir="ltr" lang="en">{translationResult.translatedText}</p>
@@ -537,12 +567,12 @@ const Home: NextPage = () => {
         {(isLoadingVariations || error || variations.length > 0) && (
           <section className="w-full space-y-6">
             <h2 className="text-3xl font-headline font-bold text-center text-primary" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
-              {currentLanguage === 'ar' && translatedUiTexts.soundVariationsTitle ? translatedUiTexts.soundVariationsTitle : 'Sound Variations'}
+              {getText('soundVariationsTitle')}
             </h2>
             {isLoadingVariations && (
               <div className="flex flex-col items-center space-y-2 text-muted-foreground" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
                 <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p>{currentLanguage === 'ar' ? 'الأصداء تتشكل... الذكاء الاصطناعي يصنع أصواتك.' : 'Echoes are forming... AI is crafting your sounds.'}</p>
+                <p>{getText('echoesFormingText')}</p>
               </div>
             )}
             {error && (
@@ -571,10 +601,10 @@ const Home: NextPage = () => {
             <CardContent className="flex flex-col items-center space-y-3">
               <Info className="h-12 w-12 text-primary" />
               <p className="text-xl font-semibold">
-                {currentLanguage === 'ar' && translatedUiTexts.welcomeTitle ? translatedUiTexts.welcomeTitle : defaultEnglishTexts.welcomeTitle }
+                {getText('welcomeTitle')}
               </p>
               <p className="text-muted-foreground">
-                {currentLanguage === 'ar' && translatedUiTexts.welcomeMessage ? translatedUiTexts.welcomeMessage : defaultEnglishTexts.welcomeMessage}
+                {getText('welcomeMessage')}
               </p>
             </CardContent>
           </Card>
@@ -582,9 +612,7 @@ const Home: NextPage = () => {
       </main>
       <footer className="w-full py-4 px-4 text-center text-sm text-muted-foreground border-t border-border mt-auto" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
         <p>
-          {currentLanguage === 'ar' && translatedUiTexts.footerText 
-            ? translatedUiTexts.footerText.replace('{year}', new Date().getFullYear().toString()) 
-            : `© ${new Date().getFullYear()} Echo Chamber. Sounds processed by AI.`}
+          {getText('footerText').replace('{year}', new Date().getFullYear().toString())}
         </p>
       </footer>
     </div>
@@ -592,3 +620,4 @@ const Home: NextPage = () => {
 };
 
 export default Home;
+
