@@ -14,7 +14,7 @@ const GenerateSoundVariationsInputSchema = z.object({
   audioDataUri: z
     .string()
     .describe(
-      "An audio clip as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+      "An audio clip as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
     ),
 });
 export type GenerateSoundVariationsInput = z.infer<typeof GenerateSoundVariationsInputSchema>;
