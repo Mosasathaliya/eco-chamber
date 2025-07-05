@@ -48,7 +48,7 @@ const defaultEnglishTexts: PageTextTranslationInput = {
   echoesFormingText: "Echoes are forming... AI is crafting your sounds.",
   welcomeTitle: "Welcome to Echo Chamber!",
   welcomeMessage: "Click the record button above to start creating your unique sound echoes. Let the AI surprise you!",
-  footerText: `© ${new Date().getFullYear()} Echo Chamber. Sounds processed by AI.`
+  footerText: `© {year} Echo Chamber. Sounds processed by AI.`
 };
 
 const Home: NextPage = () => {
@@ -320,7 +320,8 @@ const Home: NextPage = () => {
         await navigator.share(shareData);
         toast({ title: "Shared!", description: "Sound details shared successfully." });
       } else {
-        await navigator.clipboard.writeText(`Listen to this sound: ${description}. Created with Echo Chamber.`);
+        const descriptionText = description || "an AI-generated sound";
+        await navigator.clipboard.writeText(`Listen to this sound: ${descriptionText}. Created with Echo Chamber.`);
         toast({ title: "Copied to clipboard!", description: "Sound details copied. You can paste it to share." });
       }
     } catch (error) {

@@ -15,11 +15,13 @@ interface SoundVariationCardProps {
 }
 
 const SoundVariationCard: React.FC<SoundVariationCardProps> = ({ variation, onToggleFavorite, onShare, currentLanguage = 'en' }) => {
+  const descriptionText = variation.description || (currentLanguage === 'ar' ? "تنوع الصوت" : "Sound Variation");
+
   return (
     <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-primary/20 transition-shadow duration-300">
       <CardHeader>
         <CardTitle className="text-lg text-primary truncate" dir={currentLanguage === 'ar' ? 'rtl' : 'ltr'}>
-            {variation.description || (currentLanguage === 'ar' ? "تنوع الصوت" : "Sound Variation")}
+            {descriptionText}
         </CardTitle>
       </CardHeader>
       <CardContent className="flex-grow">
@@ -42,7 +44,7 @@ const SoundVariationCard: React.FC<SoundVariationCardProps> = ({ variation, onTo
         <Button 
           variant="outline" 
           size="sm" 
-          onClick={() => onShare(variation.audioDataUri, variation.description)}
+          onClick={() => onShare(variation.audioDataUri, descriptionText)}
           className="gap-2"
         >
           <Share2 className="h-4 w-4" />

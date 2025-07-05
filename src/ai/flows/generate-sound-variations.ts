@@ -23,7 +23,7 @@ const GenerateSoundVariationsOutputSchema = z.object({
   variations: z.array(
     z.object({
       audioDataUri: z.string().describe('The audio variation as a data URI.'),
-      description: z.string().describe('A description of the audio variation.'),
+      description: z.string().describe('A description of the audio variation.').optional(),
     })
   ).describe('Array of sound variations.'),
 });
